@@ -134,7 +134,7 @@ final class HistoryBadgeHover: NSResponder {
         let lane = Theme.lane(i < coordinator.graph.count ? coordinator.graph[i].color : 0)
 
         let view = list ?? HistoryBadgeListView()
-        view.onClick = { [weak coordinator] event in coordinator?.badgeListClicked(row: row, event: event) }
+        view.onClick = { [weak coordinator] event, badge in coordinator?.badgeListClicked(row: row, event: event, badge: badge) }
         // Right-click on one badge: only that branch's items, plus the commit's.
         view.onMenu = { [weak coordinator] badge in coordinator?.contextMenu(forRow: row, onlyBadge: badge?.name) }
         view.onExit = { [weak self] in self?.update() }
@@ -149,7 +149,8 @@ final class HistoryBadgeHover: NSResponder {
 /// The expanded list: a small panel with one full-width badge per line,
 /// drawn with the same code as the column.
 final class HistoryBadgeListView: NSView {
-    var onClick: ((NSEvent) -> Void)?
+    /// The click and the badge under it (nil between lines).
+    var onClick: ((NSEvent, GraphBadge?) -> Void)?
     var onMenu: ((GraphBadge?) -> NSMenu?)?
     var onExit: (() -> Void)?
     private var badges: [GraphBadge] = []
@@ -210,7 +211,7 @@ final class HistoryBadgeListView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) { rightMouseDown(with: event); return }
-        onClick?(event)
+        onClick?(event, badge(at: convert(event.locationInWindow, from: nil)))
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { onMenu?(badge(at: convert(event.locationInWindow, from: nil))) }
