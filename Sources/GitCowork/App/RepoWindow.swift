@@ -288,8 +288,9 @@ struct RepoWindow: View {
     /// already open in another tab: then that tab comes to the front.
     /// If the folder this window shows is gone or being removed, the window
     /// closes once the other tab is in front, rather than staying on a
-    /// deleted folder. A workspace tab always switches itself, like a click
-    /// in its tree.
+    /// deleted folder; a tab behind another one then just closes, without
+    /// taking the front from the tab being looked at. A workspace tab always
+    /// switches itself, like a click in its tree.
     private func openHere(_ p: String) {
         // Asks OpenSession, which follows what each tab shows right now; the
         // OpenRepos counts lagged one switch behind in workspace tabs.
@@ -297,11 +298,17 @@ struct RepoWindow: View {
             setPath(p)
             return
         }
-        other.tabGroup?.selectedWindow = other
-        other.makeKeyAndOrderFront(nil)
-        if let current = path,
-           WorktreeRemovals.shared.contains(current) || !FileManager.default.fileExists(atPath: current) {
-            let window = host.window
+        let window = host.window
+        let leavingGoneFolder = path.map { current in
+            WorktreeRemovals.shared.contains(current)
+                || !FileManager.default.fileExists(atPath: (current as NSString).appendingPathComponent(".git"))
+        } ?? false
+        let inFront = window.map { own in own.tabGroup?.selectedWindow.map { $0 === own } ?? true } ?? true
+        if inFront || !leavingGoneFolder {
+            other.tabGroup?.selectedWindow = other
+            other.makeKeyAndOrderFront(nil)
+        }
+        if leavingGoneFolder {
             DispatchQueue.main.async { window?.close() }
         }
     }

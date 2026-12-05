@@ -924,3 +924,4 @@
 "on this Mac, branch only (no checkout)" = "auf diesem Mac, nur Branch (kein Checkout)";
 "open in another tab, checked out there" = "in einem anderen Tab offen, dort ausgecheckt";
 "this tab, checked out here" = "dieser Tab, hier ausgecheckt";
+"The folder %@ no longer exists." = "Den Ordner %@ gibt es nicht mehr.";
