@@ -554,6 +554,34 @@ enum GitActionsSelfTest {
         await sh(["clean", "-qfd"], in: repo)
         await model.refresh()
 
+        print("19. a tab whose worktree is removed elsewhere moves to the main worktree")
+        let wt4 = dir.appendingPathComponent("wt-four").path
+        await sh(["worktree", "add", "-q", "-b", "w4", wt4], in: repo)
+        let inWorktree = RepoModel(root: URL(fileURLWithPath: wt4))
+        await inWorktree.load()
+        let commitsBefore = inWorktree.commits.count
+        var leftFor: [String] = []
+        inWorktree.openWorktree = { leftFor.append($0) }
+        // Removed from a terminal (or by an agent), not from this tab.
+        await sh(["worktree", "remove", wt4], in: repo)
+        await inWorktree.refresh()
+        await inWorktree.refresh()
+        check(leftFor.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+              == [repo.resolvingSymlinksInPath().path], "asked the window once to show the main worktree")
+        check(inWorktree.commits.count == commitsBefore && commitsBefore > 0, "the history isn't emptied meanwhile")
+        check(inWorktree.loadError == nil, "no error shown")
+        inWorktree.stopWatching()
+
+        print("20. with no window to move, the tab says its folder is gone")
+        let wt5 = dir.appendingPathComponent("wt-five").path
+        await sh(["worktree", "add", "-q", "-b", "w5", wt5], in: repo)
+        let orphan = RepoModel(root: URL(fileURLWithPath: wt5))
+        await orphan.load()
+        await sh(["worktree", "remove", wt5], in: repo)
+        await orphan.refresh()
+        check(orphan.loadError?.contains("wt-five") == true, "says the folder no longer exists")
+        orphan.stopWatching()
+
         model.stopWatching()
         return failures == 0
     }

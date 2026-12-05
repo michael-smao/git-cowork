@@ -106,6 +106,8 @@ final class RepoModel {
     private var refreshPending = false
     /// When the last pass of `refresh` started reading the repository.
     private var lastPassStart: Date?
+    /// This tab's folder vanished and the window was asked to leave it (once).
+    private var leftVanishedWorktree = false
 
     // File changes (see "File watching" below).
     /// The refresh a file change asked for, while it waits its turn.
@@ -295,6 +297,7 @@ final class RepoModel {
     }
 
     private func refreshOnce() async {
+        if leaveVanishedWorktree() { return }
         defer { refreshCount += 1 }
         lastPassStart = Date()
         // --no-optional-locks: this status runs by itself in the background. Without
@@ -472,6 +475,43 @@ final class RepoModel {
         guard !Task.isCancelled else { return }
         let st = out.map(Parsers.parseStatus) ?? WorkingStatus()
         if worktreeChanges[path] != st { worktreeChanges[path] = st }
+    }
+
+    /// This tab's own folder is gone: something else removed the worktree (a
+    /// terminal, an agent cleaning up after itself). Git can't read anything
+    /// here any more, so a pass would empty the history down to "No commits
+    /// yet". Instead the window moves to the main worktree, the folder the
+    /// worktree was made from, like removing it from the sidebar does. Without
+    /// one to go to (a bare main repository, the main folder gone too) the
+    /// tab says the folder is gone. Returns true when the pass must not run.
+    private func leaveVanishedWorktree() -> Bool {
+        guard commonDir != nil, !FileManager.default.fileExists(atPath: root.appendingPathComponent(".git").path) else {
+            return false
+        }
+        guard !leftVanishedWorktree, !isStopped else { return true }
+        leftVanishedWorktree = true
+        if let main = vanishedWorktreeFallback, let openWorktree {
+            openWorktree(main)
+        } else {
+            loadError = String(localized: "The folder \(root.path) no longer exists.")
+        }
+        return true
+    }
+
+    /// Where a tab whose worktree vanished goes: the main worktree, as the
+    /// last pass listed it, else the folder holding the shared .git.
+    private var vanishedWorktreeFallback: String? {
+        let main: String?
+        if let listed = worktrees.first(where: \.isMain) {
+            main = listed.isBare ? nil : listed.path
+        } else if let commonDir, commonDir.lastPathComponent == ".git" {
+            main = commonDir.deletingLastPathComponent().path
+        } else {
+            main = nil
+        }
+        guard let main, main != root.path,
+              FileManager.default.fileExists(atPath: (main as NSString).appendingPathComponent(".git")) else { return nil }
+        return main
     }
 
     /// The worktree on screen was removed: show this tab's changes or its commit.

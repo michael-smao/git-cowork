@@ -6,6 +6,13 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Fixed
+- A tab showing a worktree that is removed elsewhere (in a terminal, or by
+  an agent cleaning up its worktree) now moves to the main worktree it was
+  made from, instead of showing an empty "No commits yet" repository. If
+  the main worktree is already open in another tab, that tab comes to the
+  front and this one closes.
+
 ## [0.10.0] - 2026-11-27
 
 ### Changed
