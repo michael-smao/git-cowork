@@ -6,6 +6,13 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Fixed
+- Double-clicking a remote branch in the list that opens when you hover a
+  commit's badges now checks out and pulls that branch. Before, the
+  double-click acted on the whole commit: when the checked-out branch sat on
+  the same commit nothing happened, and when another local branch did, that
+  one was checked out without pulling.
+
 ## [0.10.0] - 2026-11-27
 
 ### Changed
