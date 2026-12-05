@@ -6,6 +6,14 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Fixed
+- A branch checked out in the main worktree can now be deleted from another
+  worktree's tab (history and sidebar menu). Before, its menu had no Delete
+  item, since the main worktree can't be removed and git won't delete a
+  checked-out branch. Delete now asks first, then leaves the main worktree on
+  the same commit without a branch (its files and changes stay) and deletes
+  the branch.
+
 ## [0.10.0] - 2026-11-27
 
 ### Changed

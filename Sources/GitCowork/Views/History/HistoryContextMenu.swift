@@ -196,10 +196,14 @@ extension HistoryTableCoordinator {
             }
         }
         // Always asks first; for a local branch the question also offers its
-        // remote branch. Not for the checked-out branch, one in another
-        // worktree (that one has Remove Worktree), or the remote's default branch.
-        if let local, !local.isHead, model.sidebarOtherWorktree(for: local.name) == nil {
+        // remote branch. Not for the checked-out branch, one in a linked
+        // worktree (that one has Remove Worktree), or the remote's default
+        // branch. One in the main worktree is let go of there first.
+        let removal = local.map { LocalBranchRemoval.resolve(isHead: $0.isHead, otherWorktree: model.sidebarOtherWorktree(for: $0.name)) }
+        if let local, removal == .delete {
             s.remove.append(ActionItem("Delete \(local.name)…") { model.deleteBranch(local) })
+        } else if let local, case .detachMainWorktree(let wt)? = removal {
+            s.remove.append(ActionItem("Delete \(local.name)…") { model.deleteBranchCheckedOutInMainWorktree(local, worktree: wt) })
         } else if let remote, let name = remote.remoteName, model.remoteDefaults[name] != remote.branchNameWithoutRemote {
             s.remove.append(ActionItem("Delete \(remote.name)…") { model.deleteBranch(remote) })
         }

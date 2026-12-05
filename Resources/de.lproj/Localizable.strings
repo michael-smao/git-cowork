@@ -19,6 +19,7 @@
 "%@ in progress" = "%@ läuft";
 "%@ into %@" = "%1$@ in %2$@";
 "%@ is checked out in another worktree" = "%@ ist in einem anderen Worktree ausgecheckt";
+"%@ is checked out in the main worktree %@. It stays on the same commit there, without a branch (detached HEAD). Its files and uncommitted changes stay as they are." = "%1$@ ist im Haupt-Worktree %2$@ ausgecheckt. Dort bleibt derselbe Commit ausgecheckt, nur ohne Branch (detached HEAD). Dateien und nicht committete Änderungen bleiben, wie sie sind.";
 "%@ isn't a valid server name." = "%@ ist kein gültiger Servername.";
 "%@ isn't on the remote yet. Push it so others can fetch it." = "%@ ist noch nicht auf dem Remote. Pushe den Branch, damit andere ihn abrufen können.";
 "%@ isn't possible anymore" = "%@ ist nicht mehr möglich";
@@ -227,7 +228,6 @@
 "deleted" = "gelöscht";
 "Deletes the folder %@. The branch %@ stays." = "Löscht den Ordner %1$@. Der Branch %2$@ bleibt erhalten.";
 "Delete…" = "Löschen …";
-"Delete… (checked out in a worktree)" = "Löschen … (in einem Worktree ausgecheckt)";
 "Description" = "Beschreibung";
 "Description (optional)" = "Beschreibung (optional)";
 "detached at %@" = "detached bei %@";
