@@ -6,6 +6,8 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-07
+
 ### Fixed
 - Dragging a column divider in the history header now moves each row's
   colored band along with its commit circle while you drag. Before, the
