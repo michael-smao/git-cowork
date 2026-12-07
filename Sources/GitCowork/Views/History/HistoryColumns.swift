@@ -113,6 +113,24 @@ extension HistoryTableCoordinator {
         refreshBands()
     }
 
+    /// Dragging a divider in the header resizes the columns step by step,
+    /// but NSTableView posts columnDidResize only once the mouse goes up. So
+    /// the bands, which start at each row's node, follow the widths
+    /// themselves: they move with the graph while the drag is going on, not
+    /// just when it ends.
+    func followColumnDrags() {
+        columnWidthObservations = table?.tableColumns.map { column in
+            column.observe(\.width) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.columnWidthChangedDuringDrag() }
+            }
+        } ?? []
+    }
+
+    private func columnWidthChangedDuringDrag() {
+        guard let header = table?.headerView, header.resizedColumn != -1 else { return }
+        refreshBands()
+    }
+
     func setColumn(_ c: HistoryColumn, visible: Bool) {
         guard let col = column(c) else { return }
         col.isHidden = !visible

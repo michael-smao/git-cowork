@@ -6,6 +6,11 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Fixed
+- Dragging a column divider in the history header now moves each row's
+  colored band along with its commit circle while you drag. Before, the
+  bands stayed where they were until the mouse was released.
+
 ## [0.10.2] - 2026-12-07
 
 ### Added

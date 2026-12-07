@@ -51,6 +51,7 @@ struct HistoryTable: NSViewRepresentable {
 
         let coordinator = context.coordinator
         coordinator.table = table
+        coordinator.followColumnDrags()
         table.coordinator = coordinator
         table.dataSource = coordinator
         table.delegate = coordinator
@@ -143,6 +144,8 @@ final class HistoryTableCoordinator: NSObject, NSTableViewDataSource, NSTableVie
     var fittingColumns = false
     /// The user dragged the graph column; stop auto-sizing it.
     var graphUserResized = false
+    /// Watches the column widths while a header drag resizes them (followColumnDrags).
+    var columnWidthObservations: [NSKeyValueObservation] = []
     /// rows.count when "load more" was last requested; asks once per history size.
     private var loadMoreRequestedAt = -1
     private let drawCache = HistoryDrawCache()
