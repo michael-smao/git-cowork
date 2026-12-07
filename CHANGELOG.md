@@ -11,6 +11,11 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
   out as a badge (the commit, for a detached HEAD). Turn it off in
   Settings › Workspaces › Show the current branch.
 
+### Fixed
+- Deleting a local branch together with its remote now skips deleting the
+  remote branch if local deletion fails, and detaching the main worktree first
+  re-checks that the branch is still checked out there.
+
 ## [0.10.1] - 2026-12-07
 
 ### Fixed

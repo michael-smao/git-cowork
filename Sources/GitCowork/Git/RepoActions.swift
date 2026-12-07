@@ -446,20 +446,24 @@ extension RepoModel {
         }
         message += " " + L("Edit > Undo brings the branch back until you run another git command.")
         let remote = ref.upstream.flatMap { up in remoteBranch(fullName: up) != nil && !ref.upstreamGone ? up : nil }
-        let deleteLocal: () async -> Void = { [weak self] in
-            guard let self else { return }
+        let deleteLocal: () async -> Bool = { [weak self] in
+            guard let self else { return false }
             if let wt {
-                guard await perform("Delete branch", ["switch", "--detach"], in: URL(fileURLWithPath: wt.path)) else { return }
+                let wtURL = URL(fileURLWithPath: wt.path)
+                if await git.tryLine(["symbolic-ref", "--quiet", "--short", "HEAD"], in: wtURL) == ref.name {
+                    guard await perform("Delete branch", ["switch", "--detach"], in: wtURL) else { return false }
+                }
             }
-            guard await perform("Delete branch", ["branch", "-D", ref.name]) else { return }
+            guard await perform("Delete branch", ["branch", "-D", ref.name]) else { return false }
             recordDeletedBranch(ref)
+            return true
         }
         var c = Confirmation(title: String(localized: "Delete \(ref.name)?"), message: message,
-                             confirmTitle: "Delete", action: deleteLocal)
+                             confirmTitle: "Delete", action: { _ = await deleteLocal() })
         if let remote, let parts = remoteBranch(fullName: remote).flatMap(split) {
             c.alternativeTitle = String(localized: "Delete Here and on \(parts.remote)")
             c.alternative = { [weak self] in
-                await deleteLocal()
+                guard await deleteLocal() else { return }
                 await self?.deleteRemoteBranch(parts.branch, on: parts.remote)
             }
         }
