@@ -6,6 +6,8 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-07
+
 ### Added
 - The workspace tree shows the branch each repository and worktree has checked
   out as a badge (the commit, for a detached HEAD). Turn it off in
