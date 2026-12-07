@@ -127,7 +127,9 @@ struct SidebarMenu: View {
         if let wt = otherWorktree {
             Divider()
             if wt.isMain {
-                Button("Delete… (checked out in a worktree)") {}.disabled(true)
+                if !wt.isBare {
+                    Button("Delete…", role: .destructive) { model.deleteBranchCheckedOutInMainWorktree(ref, worktree: wt) }
+                }
             } else {
                 Button("Remove Worktree…", role: .destructive) { model.removeWorktree(wt) }
                 Button("Remove Worktree and Delete \(ref.name)…", role: .destructive) {

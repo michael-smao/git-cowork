@@ -9,15 +9,16 @@ extension RepoModel {
     /// is shown in plain words with next steps (RepoProblems), unless `quiet`
     /// (a sheet shows `lastProblem` inline instead). When the command left
     /// conflicts to resolve, Changes opens instead: its banner says what to do.
+    /// `dir` runs it in another worktree of the repository instead of this one.
     @discardableResult
-    func perform(_ label: String, _ args: [String], okCodes: Set<Int32> = [0], quiet: Bool = false) async -> Bool {
+    func perform(_ label: String, _ args: [String], okCodes: Set<Int32> = [0], quiet: Bool = false, in dir: URL? = nil) async -> Bool {
         await waitForAutoFetch()
         await waitUntilIdle()
         guard beginBusy(label) else { return false }
         defer { endBusy(label) }
         if !UndoRecord.survives(args) { lastUndo = nil }
         do {
-            try await git.run(args, in: root, logged: true, okCodes: okCodes)
+            try await git.run(args, in: dir ?? root, logged: true, okCodes: okCodes)
             await refresh()
             if args.contains("--autostash"), !status.conflicted.isEmpty { showAutostashConflict() }
             return true
@@ -424,14 +425,33 @@ extension RepoModel {
         Task { await confirmDeleteLocalBranch(ref) }
     }
 
+    /// Deletes a branch the main worktree has checked out, from another
+    /// worktree's tab. The main worktree can't be removed and git won't delete
+    /// a checked-out branch, so the main worktree first lets go of it: it stays
+    /// on the same commit without a branch, files and changes untouched.
+    func deleteBranchCheckedOutInMainWorktree(_ ref: Ref, worktree wt: Worktree) {
+        guard case .detachMainWorktree = LocalBranchRemoval.resolve(isHead: false, otherWorktree: wt),
+              wt.branch == ref.name, !sidebarIsCurrent(wt) else { return }
+        Task { await confirmDeleteLocalBranch(ref, detaching: wt) }
+    }
+
     /// Always asks first. Says how many commits exist only on the branch, and
-    /// offers deleting its remote branch too.
-    private func confirmDeleteLocalBranch(_ ref: Ref) async {
+    /// offers deleting its remote branch too. `detaching`: the main worktree
+    /// that has the branch checked out and switches to a detached HEAD first.
+    private func confirmDeleteLocalBranch(_ ref: Ref, detaching wt: Worktree? = nil) async {
         var message = await commitsOnlyOnBranchMessage(ref)
+        if let wt {
+            message = String(localized: "\(ref.name) is checked out in the main worktree \(wt.path). It stays on the same commit there, without a branch (detached HEAD). Its files and uncommitted changes stay as they are.")
+                + " " + message
+        }
         message += " " + L("Edit > Undo brings the branch back until you run another git command.")
         let remote = ref.upstream.flatMap { up in remoteBranch(fullName: up) != nil && !ref.upstreamGone ? up : nil }
         let deleteLocal: () async -> Void = { [weak self] in
-            guard let self, await perform("Delete branch", ["branch", "-D", ref.name]) else { return }
+            guard let self else { return }
+            if let wt {
+                guard await perform("Delete branch", ["switch", "--detach"], in: URL(fileURLWithPath: wt.path)) else { return }
+            }
+            guard await perform("Delete branch", ["branch", "-D", ref.name]) else { return }
             recordDeletedBranch(ref)
         }
         var c = Confirmation(title: String(localized: "Delete \(ref.name)?"), message: message,

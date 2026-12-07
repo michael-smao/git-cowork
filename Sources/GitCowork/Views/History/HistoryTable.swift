@@ -522,28 +522,29 @@ final class HistoryTableCoordinator: NSObject, NSTableViewDataSource, NSTableVie
     }
 
     /// A click on the badge list hovering over the table: selects its row, and
-    /// a double-click does what double-clicking the row does.
-    func badgeListClicked(row: Int, event: NSEvent) {
+    /// a double-click acts on the branch badge under the mouse (`badge`), or
+    /// does what double-clicking the row does.
+    func badgeListClicked(row: Int, event: NSEvent, badge: GraphBadge?) {
         guard let table, row >= 0, row < rows.count else { return }
         table.window?.makeFirstResponder(table)
         if table.selectedRow != row { table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
-        if event.clickCount == 2 { doubleClick(row: row) }
+        if event.clickCount == 2 { doubleClick(row: row, badge: badge) }
     }
 
-    private func doubleClick(row: Int) {
+    private func doubleClick(row: Int, badge: GraphBadge? = nil) {
         guard row >= 0, row < rows.count else { return }
         if focusSummaryIfWIP(row: row) { return }
         // Another worktree's changes: switch to it, in a tab of its own.
         if case .otherWIP(let path) = rows[row] { openInNewTab(path); return }
         guard let commit = commit(atRow: row) else { return }
         // Double-click a branch tip: check out that branch. A remote-only tip
-        // checks out its local branch (or a new tracking one) and pulls.
-        let refs = refsByCommit[commit.id] ?? []
-        if refs.contains(where: { $0.kind == .localBranch && $0.isHead }) { return }
-        if let local = refs.first(where: { $0.kind == .localBranch }) {
-            Task { await model.checkout(local) }
-        } else if let remote = refs.first(where: { $0.kind == .remoteBranch && !$0.name.hasSuffix("/HEAD") }) {
-            Task { await model.checkoutAndPull(remote) }
+        // checks out its local branch (or a new tracking one) and pulls. A
+        // branch badge in the expanded list acts on that branch alone.
+        let clicked = badge.flatMap { $0.kind == .branch ? $0.refNames : nil }
+        switch BranchDoubleClick.resolve(refs: refsByCommit[commit.id] ?? [], clicked: clicked) {
+        case .none: return
+        case .checkout(let local): Task { await model.checkout(local) }
+        case .checkoutAndPull(let remote): Task { await model.checkoutAndPull(remote) }
         }
     }
 
