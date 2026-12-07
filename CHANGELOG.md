@@ -7,6 +7,11 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 ## [Unreleased]
 
 ### Fixed
+- Double-clicking a remote branch in the list that opens when you hover a
+  commit's badges now checks out and pulls that branch. Before, the
+  double-click acted on the whole commit: when the checked-out branch sat on
+  the same commit nothing happened, and when another local branch did, that
+  one was checked out without pulling.
 - A branch checked out in the main worktree can now be deleted from another
   worktree's tab (history and sidebar menu). Before, its menu had no Delete
   item, since the main worktree can't be removed and git won't delete a
