@@ -6,6 +6,11 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Added
+- The workspace tree shows the branch each repository and worktree has checked
+  out as a badge (the commit, for a detached HEAD). Turn it off in
+  Settings › Workspaces › Show the current branch.
+
 ## [0.10.1] - 2026-12-07
 
 ### Fixed

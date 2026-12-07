@@ -267,6 +267,7 @@ struct WorktreeBadges: View {
     var unpushed: [UnpushedBranch]?
 
     private var ahead: Int { unpushed.map { $0.reduce(0) { $0 + $1.ahead } } ?? info.ahead }
+    var isEmpty: Bool { info.changes == 0 && ahead == 0 && info.behind == 0 }
 
     var body: some View {
         if info.changes > 0 {
