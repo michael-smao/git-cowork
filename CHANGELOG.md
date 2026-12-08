@@ -6,6 +6,8 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-08
+
 ### Changed
 - A branch checked out in a linked worktree no longer stays stuck there.
   Checking it out from another worktree used to open that worktree every
