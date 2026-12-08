@@ -44,7 +44,7 @@ struct RepoToolbar: ToolbarContent {
                     WorktreePicker(model: model, openHere: openHere, openInNewTab: openInNewTab)
                     CrumbSeparator()
                 }
-                BranchPicker(model: model, openHere: openHere)
+                BranchPicker(model: model)
                 CenterModeSwitch(model: model)
                     .padding(.leading, Theme.Space.l)
             }
@@ -270,7 +270,6 @@ private struct WorktreePicker: View {
 /// "branch ▾": check out a local branch (grouped by folder) or create one.
 private struct BranchPicker: View {
     let model: RepoModel
-    let openHere: (String) -> Void
 
     var body: some View {
         StackedPicker(caption: "branch", title: title, help: "Switch branch") {
@@ -294,13 +293,14 @@ private struct BranchPicker: View {
         return L("no commits")
     }
 
-    /// A branch checked out in another worktree can't be switched to here;
-    /// offer to open that worktree instead.
+    /// A branch checked out in another worktree says where. Choosing it goes
+    /// through `checkout` like any other: it opens the main worktree, or asks
+    /// whether to take the branch from a linked one.
     @ViewBuilder
     private func branchItem(_ ref: Ref, label: String) -> some View {
         if let wt = model.worktrees.first(where: { $0.branch == ref.name && $0.path != model.root.path }) {
             Button {
-                openHere(wt.path)
+                Task { await model.checkout(ref) }
             } label: {
                 Label("\(label) — in \(wt.displayName)", systemImage: "folder")
             }

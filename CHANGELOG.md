@@ -6,6 +6,18 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Changed
+- A branch checked out in a linked worktree no longer stays stuck there.
+  Checking it out from another worktree used to open that worktree every
+  time. Now it asks: Check Out Here takes the branch back (the worktree stays
+  on the same commit without a branch, its files and changes untouched), or
+  Open Worktree goes there as before.
+- Switching branches in a linked worktree asks first whether you meant the
+  main worktree: Check Out in Main Worktree checks the branch out there and
+  goes there, Check Out in This Worktree keeps the old behavior. Before, the
+  branch silently ended up in the worktree's folder. A branch the main
+  worktree has checked out still just goes there.
+
 ## [0.10.3] - 2026-12-07
 
 ### Fixed
