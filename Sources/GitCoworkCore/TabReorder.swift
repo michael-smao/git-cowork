@@ -9,6 +9,13 @@ public enum TabReorder {
         return min(count - 1, max(0, Int((x / stride).rounded())))
     }
 
+    /// The same for a row whose slots aren't equally far apart (group labels
+    /// sit between some): the slot whose leading x is nearest to `x`.
+    public static func target(from: Int, leadingEdge x: Double, slots: [Double]) -> Int {
+        guard !slots.isEmpty else { return from }
+        return slots.indices.min { abs(slots[$0] - x) < abs(slots[$1] - x) } ?? from
+    }
+
     /// How many slots the tab at `index` steps aside (-1, 0 or +1) while the
     /// tab from `from` hovers over `to`.
     public static func shift(of index: Int, from: Int, to: Int) -> Int {

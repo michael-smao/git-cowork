@@ -6,6 +6,15 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Added
+- Tab groups, much like in Chrome. Right-click a tab and choose Add Tab to
+  New Group: the group gets a colored label before its tabs, and its tabs
+  are marked in its color. Click the label to name the group, pick another
+  color, ungroup it or close its tabs. Drag tabs into a group or out of
+  one; a tab opened next to a grouped tab joins its group. Groups come back
+  with the tabs at the next launch.
+- New Tab to the Right in a tab's menu.
+
 ## [0.10.4] - 2026-12-08
 
 ### Changed
