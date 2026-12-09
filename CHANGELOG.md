@@ -6,6 +6,15 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Fixed
+- Removing a linked worktree with submodules no longer fails with "working
+  trees containing submodules cannot be moved or removed". Git refuses such
+  a worktree unless forced, and forcing also deletes uncommitted changes, so
+  git-cowork now looks inside first. With nothing to lose (ignored build
+  output aside), the worktree is removed. Uncommitted changes or untracked
+  files, in the worktree or its submodules, and commits that exist only in a
+  submodule are named in the question before anything is deleted.
+
 ## [0.10.4] - 2026-12-08
 
 ### Changed

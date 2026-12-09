@@ -227,6 +227,8 @@
 "Deleted" = "Gelöscht";
 "deleted" = "gelöscht";
 "Deletes the folder %@. The branch %@ stays." = "Löscht den Ordner %1$@. Der Branch %2$@ bleibt erhalten.";
+"Its submodule %@ has commits that exist only in this worktree. They will be lost." = "Sein Submodul %@ hat Commits, die es nur in diesem Worktree gibt. Sie gehen verloren.";
+"Its submodules %@ have commits that exist only in this worktree. They will be lost." = "Seine Submodule %@ haben Commits, die es nur in diesem Worktree gibt. Sie gehen verloren.";
 "Delete…" = "Löschen …";
 "Description" = "Beschreibung";
 "Description (optional)" = "Beschreibung (optional)";
