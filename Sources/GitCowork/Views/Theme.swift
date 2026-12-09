@@ -150,6 +150,29 @@ enum Theme {
 
     static func lane(_ i: Int) -> NSColor { lanes[((i % lanes.count) + lanes.count) % lanes.count] }
 
+    /// Tab group colors: the graph's lane colors (they read on light and dark
+    /// title bars), plus a grey.
+    static func tabGroup(_ color: TabGroupColor) -> Color { Color(nsColor: tabGroupColor(color)) }
+
+    static func tabGroupColor(_ color: TabGroupColor) -> NSColor {
+        switch color {
+        case .grey: NSColor(srgbRed: 0.56, green: 0.57, blue: 0.60, alpha: 1)
+        case .blue: lanes[0]
+        case .red: lanes[7]
+        case .yellow: lanes[6]
+        case .green: lanes[2]
+        case .pink: lanes[1]
+        case .purple: lanes[4]
+        case .cyan: lanes[5]
+        case .orange: lanes[3]
+        }
+    }
+
+    /// Text on a tab group's color: white, dark on the light yellow.
+    static func tabGroupText(_ color: TabGroupColor) -> Color {
+        color == .yellow ? Color.black.opacity(0.8) : .white
+    }
+
     /// git output shown like a terminal (ProblemSheet): dark in both appearances.
     enum Terminal {
         static let background = Color(red: 0.11, green: 0.11, blue: 0.12)

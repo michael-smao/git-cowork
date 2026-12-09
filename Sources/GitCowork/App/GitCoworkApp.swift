@@ -224,6 +224,7 @@ enum LaunchFolders {
             !arg.hasPrefix("-") && isDirectory(arg)
         }.map { TabTarget(path: realPath($0)) }
         let saved: (tabs: [TabTarget], selected: TabTarget?) = Prefs.reopenRepos ? OpenSession.saved : ([], nil)
+        if Prefs.reopenRepos { RepoTabs.shared.restoreGroups(OpenSession.savedGroups, tabs: saved.tabs) }
         // A moment for SwiftUI's first window and anything macOS restores itself.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             let alreadyOpen = OpenSession.openTargets.union(OpenRepos.paths.map { TabTarget(path: $0) })
