@@ -6,6 +6,11 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Changed
+- Closing the last window now quits git-cowork, instead of leaving it
+  running in the Dock with no window. Its tabs still open again at the next
+  launch (Settings › Reopen repositories).
+
 ## [0.10.4] - 2026-12-08
 
 ### Changed

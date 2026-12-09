@@ -62,6 +62,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
+    /// The red button of the last window quits, as in git-cowork-linux, rather
+    /// than leaving the app in the Dock with no window. Its tabs stay saved
+    /// for the next launch: OpenSession.save keeps them when the last window
+    /// closes, and saveForQuit doesn't overwrite them with an empty list.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
     /// The Dock icon, clicked while every window is closed: SwiftUI opens
     /// none by itself. The new window shows the closed one's tabs again.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
