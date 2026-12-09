@@ -51,6 +51,8 @@ enum Prefs {
         static let workspaceWidth = "layout.workspaceWidth"
         static let sidebarWidth = "layout.sidebarWidth"
         static let inspectorWidth = "layout.inspectorWidth"
+        /// Height of the command log drawer (CommandLogHeight).
+        static let commandLogHeight = "layout.commandLogHeight"
         /// Closed folders and repositories in workspace trees, per workspace.
         static func workspaceCollapsed(_ id: String) -> String { "workspace.collapsed.\(id)" }
         /// Open or closed sidebar section, e.g. "sidebar.local".

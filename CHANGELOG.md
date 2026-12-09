@@ -6,6 +6,11 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+### Added
+- The command log can be made taller or shorter: drag the line along its top
+  edge. The height is kept, like the widths of the sidebar and the inspector,
+  and the panels above always keep enough room for a few rows.
+
 ## [0.10.4] - 2026-12-08
 
 ### Changed

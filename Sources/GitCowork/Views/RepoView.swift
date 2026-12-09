@@ -27,29 +27,33 @@ struct RepoView: View {
         VStack(spacing: 0) {
             GeometryReader { geo in
                 let fit = fitted(total: geo.size.width)
-                HStack(spacing: 0) {
-                    if sidebarVisible {
-                        SidebarColumn(model: model, openHere: openHere, openInNewTab: openInNewTab)
-                            .equatable()
-                            .frame(width: fit.sidebar)
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        if sidebarVisible {
+                            SidebarColumn(model: model, openHere: openHere, openInNewTab: openInNewTab)
+                                .equatable()
+                                .frame(width: fit.sidebar)
+                                .frame(maxHeight: .infinity)
+                                // Not under the tab bar: only the panel itself is tinted.
+                                .background(Theme.sidebarBackground, ignoresSafeAreaEdges: [])
+                            ResizeDivider(width: $sidebarWidth, range: fit.sidebarRange)
+                        }
+                        CenterColumn(model: model, openHere: openHere, openInNewTab: openInNewTab)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ResizeDivider(width: $inspectorWidth, range: fit.inspectorRange, panelOnLeft: false)
+                        InspectorColumn(model: model, openHere: openHere, openInNewTab: openInNewTab)
+                            .frame(width: fit.inspector)
                             .frame(maxHeight: .infinity)
-                            // Not under the tab bar: only the panel itself is tinted.
-                            .background(Theme.sidebarBackground, ignoresSafeAreaEdges: [])
-                        ResizeDivider(width: $sidebarWidth, range: fit.sidebarRange)
                     }
-                    CenterColumn(model: model, openHere: openHere, openInNewTab: openInNewTab)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    ResizeDivider(width: $inspectorWidth, range: fit.inspectorRange, panelOnLeft: false)
-                    InspectorColumn(model: model, openHere: openHere, openInNewTab: openInNewTab)
-                        .frame(width: fit.inspector)
-                        .frame(maxHeight: .infinity)
+                    // In here: how tall the log may get depends on the room the
+                    // panels leave it.
+                    CommandLogArea(model: model, available: geo.size.height)
                 }
             }
             // A GeometryReader has no minimum of its own, so the window could
             // get narrower than the panels' minimums together and squeeze the
             // center. This keeps the window at least that wide.
             .frame(minWidth: minimumWidth)
-            CommandLogArea(model: model)
             Divider()
             StatusBar(model: model)
         }
@@ -383,16 +387,27 @@ private struct InspectorColumn: View {
     }
 }
 
-/// Command log drawer above the status bar (⌘J).
+/// Command log drawer above the status bar (⌘J). Its top edge drags to
+/// make it taller or shorter, and the height is kept for every window, like
+/// the sidebar's width.
 private struct CommandLogArea: View {
     let model: RepoModel
-    private static let height: CGFloat = 200
+    /// Height of the panels and the log together.
+    let available: CGFloat
+    @AppStorage(Prefs.Key.commandLogHeight) private var savedHeight = CommandLogHeight.ideal
 
     var body: some View {
         if model.showCommandLog {
-            Divider()
+            let height = CommandLogHeight.fitted(saved: savedHeight, available: Double(available))
+            // A drag starts from the height shown, which is less than the
+            // saved one while the window is too short for it.
+            ResizeDivider(height: Binding(get: { height }, set: { savedHeight = $0 }),
+                          range: CommandLogHeight.range(available: Double(available)))
+                // Above the log, so the half of the grip that lies over it takes the drag too.
+                .zIndex(1)
             CommandLogView(root: model.root)
-                .frame(height: Self.height)
+                .frame(height: CGFloat(height))
+                .clipped()
         }
     }
 }
