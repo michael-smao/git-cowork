@@ -509,13 +509,13 @@ extension RepoModel {
     func removeWorktreeAndDeleteBranch(_ wt: Worktree, branch ref: Ref) {
         guard !wt.isMain, !sidebarIsCurrent(wt), !WorktreeRemovals.shared.contains(wt.path),
               wt.branch == ref.name else { return }
-        let dirty = (worktreeInfo[wt.path]?.changes ?? 0) > 0
         let dir = mainWorktreePath.map { URL(fileURLWithPath: $0) } ?? root
-        let args = ["worktree", "remove"] + (dirty ? ["--force"] : []) + [wt.path]
         Task {
-            var message = dirty
+            let plan = await removalPlan(wt)
+            var message = plan.changes
                 ? String(localized: "Deletes the folder \(wt.path). It has uncommitted changes, they will be lost for good.")
                 : String(localized: "Deletes the folder \(wt.path).")
+            if let commits = plan.submoduleCommitsMessage { message += " " + commits }
             message += " " + (await commitsOnlyOnBranchMessage(ref))
             message += " " + L("Edit > Undo brings the branch back, but not the worktree's folder.")
             confirmation = Confirmation(
@@ -523,7 +523,12 @@ extension RepoModel {
                 message: message,
                 confirmTitle: "Remove and Delete"
             ) { [weak self] in
-                guard let self, await self.removeInBackground(wt, args: args, in: dir, leaveFirst: nil) else { return }
+                guard let self else { return }
+                guard await self.stillLosesNothing(plan, wt) else {
+                    self.removeWorktreeAndDeleteBranch(wt, branch: ref)
+                    return
+                }
+                guard await self.removeInBackground(wt, args: plan.arguments(wt.path), in: dir, leaveFirst: nil) else { return }
                 if await self.perform("Delete branch", ["branch", "-D", ref.name]) { self.recordDeletedBranch(ref) }
             }
         }
@@ -966,23 +971,49 @@ extension RepoModel {
         let isCurrent = sidebarIsCurrent(wt)
         guard !isCurrent || (leave != nil && canLeaveForMainWorktree) else { return }
         let main = mainWorktreePath
-        let dirty = (worktreeInfo[wt.path]?.changes ?? 0) > 0
-        var message = dirty
-            ? String(localized: "It has uncommitted changes. They will be lost. The branch \(wt.branch ?? "") stays.")
-            : String(localized: "Deletes the folder \(wt.path). The branch \(wt.branch ?? "") stays.")
-        if isCurrent { message += "\n\n" + String(localized: "This tab then shows the main worktree.") }
-        let args = ["worktree", "remove"] + (dirty ? ["--force"] : []) + [wt.path]
-        confirmation = Confirmation(
-            title: String(localized: "Remove worktree \(wt.displayName)?"),
-            message: message,
-            confirmTitle: "Remove"
-        ) { [weak self] in
-            guard let self else { return }
-            // Never in the folder being deleted: run it from the main worktree.
-            let dir = main.map { URL(fileURLWithPath: $0) } ?? self.root
-            let leaveFirst = isCurrent ? leave.flatMap { leave in main.map { main in { leave(main) } } } : nil
-            Task { await self.removeInBackground(wt, args: args, in: dir, leaveFirst: leaveFirst) }
+        Task {
+            let plan = await removalPlan(wt)
+            var message = plan.changes
+                ? String(localized: "It has uncommitted changes. They will be lost. The branch \(wt.branch ?? "") stays.")
+                : String(localized: "Deletes the folder \(wt.path). The branch \(wt.branch ?? "") stays.")
+            if let commits = plan.submoduleCommitsMessage { message += " " + commits }
+            if isCurrent { message += "\n\n" + String(localized: "This tab then shows the main worktree.") }
+            confirmation = Confirmation(
+                title: String(localized: "Remove worktree \(wt.displayName)?"),
+                message: message,
+                confirmTitle: "Remove"
+            ) { [weak self] in
+                guard let self else { return }
+                guard await self.stillLosesNothing(plan, wt) else {
+                    self.removeWorktree(wt, leave: leave)
+                    return
+                }
+                // Never in the folder being deleted: run it from the main worktree.
+                let dir = main.map { URL(fileURLWithPath: $0) } ?? self.root
+                let leaveFirst = isCurrent ? leave.flatMap { leave in main.map { main in { leave(main) } } } : nil
+                Task { await self.removeInBackground(wt, args: plan.arguments(wt.path), in: dir, leaveFirst: leaveFirst) }
+            }
         }
+    }
+
+    /// How to remove `wt`, from a fresh look at it rather than the changes
+    /// counted at the last refresh (WorktreeRemoval). When that look fails,
+    /// those counted changes decide, as before: a worktree with submodules
+    /// then gets git's own refusal, and nothing is lost.
+    private func removalPlan(_ wt: Worktree) async -> WorktreeRemovalPlan {
+        guard let r = await WorktreeRemoval.check(wt.path, git: AppGit()) else {
+            let dirty = (worktreeInfo[wt.path]?.changes ?? 0) > 0
+            return WorktreeRemovalPlan(changes: dirty, force: dirty)
+        }
+        return WorktreeRemovalPlan(changes: r.hasChanges, commitsOnlyIn: r.commitsOnlyHere,
+                                   force: r.hasSubmodules || !r.losesNothing)
+    }
+
+    /// Right before a `--force` whose question said nothing gets lost: is
+    /// that still so? Something could have been written since it was asked.
+    private func stillLosesNothing(_ plan: WorktreeRemovalPlan, _ wt: Worktree) async -> Bool {
+        guard plan.force, plan.losesNothing else { return true }
+        return await WorktreeRemoval.check(wt.path, git: AppGit())?.losesNothing == true
     }
 
     /// The window can move to the main worktree when its own one is removed
@@ -1028,5 +1059,28 @@ extension RepoModel {
     /// Suggested folder for a new worktree: a sibling of the main checkout, `<repo>-<branch>`.
     func suggestedWorktreePath(branch: String) -> String {
         WorktreePath.suggest(main: mainWorktreePath ?? root.path, branch: branch)
+    }
+}
+
+/// How a worktree is removed, and what its question has to say.
+struct WorktreeRemovalPlan {
+    /// Uncommitted changes or untracked files (in its submodules too) go with it.
+    var changes: Bool
+    /// Submodules whose commits exist only in this worktree.
+    var commitsOnlyIn: [String] = []
+    /// `--force`: something gets lost and the question says so, or git
+    /// refuses the worktree's submodules without it.
+    var force: Bool
+
+    var losesNothing: Bool { !changes && commitsOnlyIn.isEmpty }
+
+    func arguments(_ path: String) -> [String] { WorktreeRemoval.arguments(path: path, force: force) }
+
+    var submoduleCommitsMessage: String? {
+        guard !commitsOnlyIn.isEmpty else { return nil }
+        let list = commitsOnlyIn.formatted(.list(type: .and))
+        return commitsOnlyIn.count == 1
+            ? String(localized: "Its submodule \(list) has commits that exist only in this worktree. They will be lost.")
+            : String(localized: "Its submodules \(list) have commits that exist only in this worktree. They will be lost.")
     }
 }

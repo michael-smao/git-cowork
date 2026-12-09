@@ -21,6 +21,8 @@ enum Prefs {
         /// is still written, for going back to an older version.
         static let openTabs = "session.openTabs"
         static let openTabsSelected = "session.selectedTab"
+        /// The tab groups of `openTabs`, each with its tabs (JSON `[SavedTabGroup]`).
+        static let openTabGroups = "session.tabGroups"
         /// Saved workspaces (JSON `[Workspace]`).
         static let workspaces = "workspaces"
         /// Folder levels Scan Folder looks below the chosen folder (RepoScan).
@@ -51,6 +53,8 @@ enum Prefs {
         static let workspaceWidth = "layout.workspaceWidth"
         static let sidebarWidth = "layout.sidebarWidth"
         static let inspectorWidth = "layout.inspectorWidth"
+        /// Height of the command log drawer (CommandLogHeight).
+        static let commandLogHeight = "layout.commandLogHeight"
         /// Closed folders and repositories in workspace trees, per workspace.
         static func workspaceCollapsed(_ id: String) -> String { "workspace.collapsed.\(id)" }
         /// Open or closed sidebar section, e.g. "sidebar.local".
