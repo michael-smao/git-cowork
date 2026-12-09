@@ -6,6 +6,8 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
 ### Added
 - Tab groups, much like in Chrome. Right-click a tab and choose Add Tab to
   New Group: the group gets a colored label before its tabs, and its tabs
