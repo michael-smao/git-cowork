@@ -14,6 +14,9 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
   one; a tab opened next to a grouped tab joins its group. Groups come back
   with the tabs at the next launch.
 - New Tab to the Right in a tab's menu.
+- The command log can be made taller or shorter: drag the line along its top
+  edge. The height is kept, like the widths of the sidebar and the inspector,
+  and the panels above always keep enough room for a few rows.
 
 ### Fixed
 - Removing a linked worktree with submodules no longer fails with "working
