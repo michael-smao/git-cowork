@@ -7,9 +7,25 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 ## [Unreleased]
 
 ### Added
+- Tab groups, much like in Chrome. Right-click a tab and choose Add Tab to
+  New Group: the group gets a colored label before its tabs, and its tabs
+  are marked in its color. Click the label to name the group, pick another
+  color, ungroup it or close its tabs. Drag tabs into a group or out of
+  one; a tab opened next to a grouped tab joins its group. Groups come back
+  with the tabs at the next launch.
+- New Tab to the Right in a tab's menu.
 - The command log can be made taller or shorter: drag the line along its top
   edge. The height is kept, like the widths of the sidebar and the inspector,
   and the panels above always keep enough room for a few rows.
+
+### Fixed
+- Removing a linked worktree with submodules no longer fails with "working
+  trees containing submodules cannot be moved or removed". Git refuses such
+  a worktree unless forced, and forcing also deletes uncommitted changes, so
+  git-cowork now looks inside first. With nothing to lose (ignored build
+  output aside), the worktree is removed. Uncommitted changes or untracked
+  files, in the worktree or its submodules, and commits that exist only in a
+  submodule are named in the question before anything is deleted.
 
 ## [0.10.4] - 2026-12-08
 

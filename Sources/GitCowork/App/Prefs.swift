@@ -21,6 +21,8 @@ enum Prefs {
         /// is still written, for going back to an older version.
         static let openTabs = "session.openTabs"
         static let openTabsSelected = "session.selectedTab"
+        /// The tab groups of `openTabs`, each with its tabs (JSON `[SavedTabGroup]`).
+        static let openTabGroups = "session.tabGroups"
         /// Saved workspaces (JSON `[Workspace]`).
         static let workspaces = "workspaces"
         /// Folder levels Scan Folder looks below the chosen folder (RepoScan).
