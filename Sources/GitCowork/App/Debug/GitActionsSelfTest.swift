@@ -10,9 +10,10 @@ import GitCoworkCore
 ///     GITCOWORK_ACTIONS_SELFTEST=/tmp/some-empty-dir .build/debug/GitCowork
 /// Pull with uncommitted changes (fast-forward, merge, rebase, a conflicting
 /// autostash), merge, rejected and force pushes, deleting branches here and on
-/// the remote, removing worktrees, checking out a branch another worktree
-/// holds, what a stash holds, Ignore, a second remote, and the `file:` /
-/// `change:` search. A second clone plays the teammate who pushes in between.
+/// the remote, removing worktrees (one with a submodule), checking out a
+/// branch another worktree holds, what a stash holds, Ignore, a second
+/// remote, and the `file:` / `change:` search. A second clone plays the
+/// teammate who pushes in between.
 @MainActor
 enum GitActionsSelfTest {
     static func runIfRequested() {
@@ -355,6 +356,7 @@ enum GitActionsSelfTest {
         }
         if let w = model.worktrees.first(where: { $0.path.hasSuffix("wt-clean") }) {
             model.removeWorktree(w)
+            await settle(model) { model.confirmation != nil }
             let ask = model.confirmation
             check(ask?.message.contains("Deletes the folder") == true, "clean: says it deletes the folder, the branch stays")
             model.confirmation = nil
@@ -368,6 +370,7 @@ enum GitActionsSelfTest {
         await settle(model) { model.worktreeInfo[wt2] != nil }
         if let w = model.worktrees.first(where: { $0.path.hasSuffix("wt-dirty") }) {
             model.removeWorktree(w)
+            await settle(model) { model.confirmation != nil }
             let ask = model.confirmation
             check(ask?.message.contains("will be lost") == true, "dirty: warns that the changes will be lost")
             model.confirmation = nil
@@ -379,7 +382,7 @@ enum GitActionsSelfTest {
         }
         check(fm.fileExists(atPath: repo.appendingPathComponent("a.txt").path), "the main worktree is untouched")
 
-        print("12. a branch a linked worktree holds: open that worktree, or take it back")
+        print("12. a branch a linked worktree holds: opens that worktree, no question")
         let wt3 = dir.appendingPathComponent("wt-three").path
         await sh(["worktree", "add", "-q", "-b", "w3", wt3], in: repo)
         write("unsaved in wt-three\n", "a.txt", in: URL(fileURLWithPath: wt3))
@@ -391,26 +394,17 @@ enum GitActionsSelfTest {
         }
         if let w3 = model.localBranch(named: "w3") {
             await model.checkout(w3)
-            let ask = model.confirmation
-            check(ask?.confirmTitle == "Check Out Here" && ask?.alternativeTitle != nil, "asks: check out here or open the worktree")
-            model.confirmation = nil
-            await ask?.alternative?()
-            check(same(opened, wt3), "Open Worktree asked the window to open wt-three")
+            check(model.confirmation == nil, "no question")
+            check(same(opened, wt3), "asked the window to open wt-three")
             check(await sh(["branch", "--show-current"], in: repo) == "main", "this worktree stayed on main")
-            await model.checkout(w3)
-            let take = model.confirmation
-            model.confirmation = nil
-            await take?.action()
-            check(await sh(["branch", "--show-current"], in: repo) == "w3", "Check Out Here: w3 is checked out in the main worktree")
-            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)).isEmpty, "wt-three let go of it (detached HEAD)")
-            check(read("a.txt", in: URL(fileURLWithPath: wt3)) == "unsaved in wt-three\n", "wt-three kept its uncommitted change")
-            await sh(["switch", "-q", "main"], in: repo)
+            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w3", "wt-three kept w3")
+            check(read("a.txt", in: URL(fileURLWithPath: wt3)) == "unsaved in wt-three\n", "and its uncommitted change")
         } else {
             check(false, "w3 is listed")
         }
         model.openWorktree = nil
 
-        print("12b. switching branches in a linked worktree asks whether the main worktree was meant")
+        print("12b. another branch in a linked worktree goes to the main worktree; the linked one stays")
         await sh(["branch", "w4-free"], in: repo)
         let linked = RepoModel(root: URL(fileURLWithPath: wt3))
         await linked.load()
@@ -418,23 +412,16 @@ enum GitActionsSelfTest {
         linked.openWorktree = { opened = $0 }
         if let free = linked.localBranch(named: "w4-free"), let main = linked.localBranch(named: "main") {
             await linked.checkout(free)
-            let ask = linked.confirmation
-            check(ask?.confirmTitle == "Check Out in Main Worktree", "asks: main worktree or this one")
-            linked.confirmation = nil
-            await ask?.action()
+            check(linked.confirmation == nil, "no question")
             check(await sh(["branch", "--show-current"], in: repo) == "w4-free", "checked out in the main worktree")
             check(same(opened, repo.path), "and went there")
-            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)).isEmpty, "the linked worktree didn't change")
+            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w3", "the linked worktree kept w3")
             await sh(["switch", "-q", "main"], in: repo)
             await linked.refresh()
             opened = nil
             await linked.checkout(main)
             check(linked.confirmation == nil && same(opened, repo.path), "the main worktree's branch: goes there, no question")
-            await linked.checkout(free)
-            let here = linked.confirmation
-            linked.confirmation = nil
-            await here?.alternative?()
-            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w4-free", "Check Out in This Worktree")
+            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w3", "the linked worktree still has w3")
         } else {
             check(false, "w4-free and main are listed in the linked worktree")
         }
@@ -629,6 +616,79 @@ enum GitActionsSelfTest {
         await orphan.refresh()
         check(orphan.loadError?.contains("wt-five") == true, "says the folder no longer exists")
         orphan.stopWatching()
+
+        print("21. a worktree with a submodule: clean goes without git's refusal, changes in it are said first")
+        // Git refuses any worktree with a submodule unless --force, which
+        // would also delete changes without asking (WorktreeRemoval).
+        let lib = dir.appendingPathComponent("lib")
+        let sup = dir.appendingPathComponent("with-submodule")
+        let file = ["-c", "protocol.file.allow=always"], unsigned = ["-c", "commit.gpgsign=false"]
+        for (r, name) in [(lib, "lib.txt"), (sup, "a.txt")] {
+            await sh(["init", "-q", "-b", "main", r.path], in: dir)
+            await sh(["config", "user.email", "me@x.com"], in: r)
+            await sh(["config", "user.name", "Me"], in: r)
+            write("\(name)\n", name, in: r)
+            await sh(["add", "."], in: r)
+            await sh(unsigned + ["commit", "-qm", name], in: r)
+        }
+        await sh(file + ["submodule", "add", "-q", lib.path, "lib"], in: sup)
+        await sh(unsigned + ["commit", "-qm", "lib"], in: sup)
+        let subClean = dir.appendingPathComponent("wt-sub-clean").path
+        let subDirty = dir.appendingPathComponent("wt-sub-dirty").path
+        let subLate = dir.appendingPathComponent("wt-sub-late").path
+        for (path, branch) in [(subClean, "s1"), (subDirty, "s2"), (subLate, "s3")] {
+            await sh(["worktree", "add", "-q", "-b", branch, path], in: sup)
+            await sh(file + ["submodule", "update", "--init", "-q"], in: URL(fileURLWithPath: path))
+        }
+        write("draft\n", "lib/notes.txt", in: URL(fileURLWithPath: subDirty))
+        let withSub = RepoModel(root: sup)
+        await withSub.load()
+        if let w = withSub.worktrees.first(where: { $0.path.hasSuffix("wt-sub-clean") }) {
+            withSub.removeWorktree(w)
+            await settle(withSub) { withSub.confirmation != nil }
+            let ask = withSub.confirmation
+            check(ask?.message.contains("Deletes the folder") == true && ask?.message.contains("lost") == false,
+                  "clean with a submodule: nothing said to be lost")
+            withSub.confirmation = nil
+            await ask?.action()
+            await settle(withSub) { !fm.fileExists(atPath: subClean) }
+            check(!fm.fileExists(atPath: subClean), "its folder is gone, without git's refusal")
+            check(withSub.alert == nil && withSub.problem == nil && withSub.confirmation == nil, "nothing else asked or reported")
+        } else {
+            check(false, "wt-sub-clean is listed")
+        }
+        if let w = withSub.worktrees.first(where: { $0.path.hasSuffix("wt-sub-dirty") }),
+           let s2 = withSub.localBranch(named: "s2") {
+            withSub.removeWorktreeAndDeleteBranch(w, branch: s2)
+            await settle(withSub) { withSub.confirmation != nil }
+            let ask = withSub.confirmation
+            check(ask?.message.contains("will be lost") == true, "a new file in its submodule: warns that it will be lost")
+            check(fm.fileExists(atPath: subDirty), "nothing removed before the answer")
+            withSub.confirmation = nil
+            await ask?.action()
+            await settle(withSub) { !fm.fileExists(atPath: subDirty) }
+            check(!fm.fileExists(atPath: subDirty), "gone after confirming")
+            check(await sh(["branch", "--list", "s2"], in: sup).isEmpty, "and its branch deleted")
+        } else {
+            check(false, "wt-sub-dirty and s2 are listed")
+        }
+        if let w = withSub.worktrees.first(where: { $0.path.hasSuffix("wt-sub-late") }) {
+            withSub.removeWorktree(w)
+            await settle(withSub) { withSub.confirmation != nil }
+            let ask = withSub.confirmation
+            check(ask?.message.contains("lost") == false, "clean when asked")
+            // Written while the question was open: it asks again instead of forcing.
+            write("late\n", "lib/late.txt", in: URL(fileURLWithPath: subLate))
+            withSub.confirmation = nil
+            await ask?.action()
+            await settle(withSub) { withSub.confirmation != nil }
+            check(fm.fileExists(atPath: subLate + "/lib/late.txt"), "the new file is still there")
+            check(withSub.confirmation?.message.contains("will be lost") == true, "asks again, saying it will be lost")
+            withSub.confirmation = nil
+        } else {
+            check(false, "wt-sub-late is listed")
+        }
+        withSub.stopWatching()
 
         model.stopWatching()
         return failures == 0

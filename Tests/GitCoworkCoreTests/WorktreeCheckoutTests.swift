@@ -18,26 +18,23 @@ import Testing
         #expect(WorktreeCheckout.resolve(branch: "feature", here: "/repo", worktrees: [main, linked]) == .here)
     }
 
-    /// The bug: development, checked out once in a linked worktree, stayed
-    /// there, and checking it out from the main worktree only opened that
-    /// worktree again.
-    @Test func branchHeldByALinkedWorktreeCanBeTakenBack() {
-        #expect(WorktreeCheckout.resolve(branch: "development", here: "/repo", worktrees: [main, linked])
-                == .askTakeOrOpen(linked))
+    /// A linked worktree keeps its branch: checking that branch out from
+    /// elsewhere opens the worktree, without asking.
+    @Test func branchHeldByALinkedWorktreeOpensIt() {
+        #expect(WorktreeCheckout.resolve(branch: "development", here: "/repo", worktrees: [main, linked]) == .open(linked))
         let other = wt("/repo-wt/other", "other")
         #expect(WorktreeCheckout.resolve(branch: "development", here: other.path, worktrees: [main, linked, other])
-                == .askTakeOrOpen(linked))
+                == .open(linked))
     }
 
-    /// In a linked worktree, picking another branch is how one lands there by
-    /// accident: ask whether the main worktree was meant.
-    @Test func switchingInALinkedWorktreeAsks() {
-        #expect(WorktreeCheckout.resolve(branch: "feature", here: linked.path, worktrees: [main, linked])
-                == .askMainOrHere(main: main))
+    /// In a linked worktree, another branch goes to the main worktree, so
+    /// the linked one stays where it was.
+    @Test func switchingInALinkedWorktreeGoesToTheMainOne() {
+        #expect(WorktreeCheckout.resolve(branch: "feature", here: linked.path, worktrees: [main, linked]) == .inMain(main))
     }
 
     @Test func branchOfTheMainWorktreeFromALinkedOneGoesThere() {
-        #expect(WorktreeCheckout.resolve(branch: "main", here: linked.path, worktrees: [main, linked]) == .openMain(main))
+        #expect(WorktreeCheckout.resolve(branch: "main", here: linked.path, worktrees: [main, linked]) == .open(main))
     }
 
     @Test func theBranchAlreadyCheckedOutHere() {
@@ -52,9 +49,8 @@ import Testing
     }
 
     /// A linked worktree on a detached HEAD still is a linked worktree.
-    @Test func detachedLinkedWorktreeAsks() {
+    @Test func detachedLinkedWorktreeGoesToTheMainOne() {
         let detached = wt("/repo-wt/detached", nil)
-        #expect(WorktreeCheckout.resolve(branch: "feature", here: detached.path, worktrees: [main, detached])
-                == .askMainOrHere(main: main))
+        #expect(WorktreeCheckout.resolve(branch: "feature", here: detached.path, worktrees: [main, detached]) == .inMain(main))
     }
 }

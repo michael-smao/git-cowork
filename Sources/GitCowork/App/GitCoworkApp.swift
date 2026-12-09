@@ -67,7 +67,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// for the next launch: OpenSession.save keeps them when the last window
     /// closes, and saveForQuit doesn't overwrite them with an empty list.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        #if DEBUG
+        // Self-tests hide SwiftUI's initial window with orderOut(nil), which
+        // would quit the app before the test finishes.
+        if DebugLaunch.isSelfTest || ProcessInfo.processInfo.environment["GITCOWORK_DEBUG_UPDATE"] != nil {
+            return false
+        }
+        #endif
+        return true
     }
 
     /// The Dock icon, clicked while every window is closed: SwiftUI opens
@@ -232,6 +239,7 @@ enum LaunchFolders {
             !arg.hasPrefix("-") && isDirectory(arg)
         }.map { TabTarget(path: realPath($0)) }
         let saved: (tabs: [TabTarget], selected: TabTarget?) = Prefs.reopenRepos ? OpenSession.saved : ([], nil)
+        if Prefs.reopenRepos { RepoTabs.shared.restoreGroups(OpenSession.savedGroups, tabs: saved.tabs) }
         // A moment for SwiftUI's first window and anything macOS restores itself.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             let alreadyOpen = OpenSession.openTargets.union(OpenRepos.paths.map { TabTarget(path: $0) })

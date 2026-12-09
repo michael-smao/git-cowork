@@ -4,7 +4,7 @@ import GitCoworkCore
 /// Remembers which repositories are open, in tab order, so the next launch
 /// opens them again (Settings › Reopen repositories). Saved whenever a tab
 /// opens or closes, and once more when quitting, before any window closes.
-/// A tab showing a workspace is saved with it.
+/// A tab showing a workspace is saved with it, and tab groups with their tabs.
 ///
 /// Closing a tab forgets it. Closing the last window doesn't: its tabs stay
 /// saved, and the next window shows them again (`takeClosedWindow`).
@@ -46,6 +46,7 @@ enum OpenSession {
     /// The last session is open again (or there was none): save from now on.
     static func finishRestoring() {
         restoring = false
+        RepoTabs.shared.finishRestoringGroups()
         save()
     }
 
@@ -56,7 +57,9 @@ enum OpenSession {
         guard lastWindowClosed, !restoring, !frozen, Prefs.reopenRepos else { return nil }
         lastWindowClosed = false
         restoring = true
-        return saved
+        let session = saved
+        RepoTabs.shared.restoreGroups(savedGroups, tabs: session.tabs)
+        return session
     }
 
     /// No window is open and none is on its way: the Dock icon opens one.
@@ -83,10 +86,14 @@ enum OpenSession {
             if let w = entry.host?.window, let target = entry.target { byWindow[ObjectIdentifier(w)] = real(target) }
         }
         var order: [TabTarget] = []
+        var groupRow: [String?] = []
         var seenWindows = Set<ObjectIdentifier>()
         for window in NSApp.orderedWindows + NSApp.windows where !seenWindows.contains(ObjectIdentifier(window)) {
             for tab in window.tabbedWindows ?? [window] where seenWindows.insert(ObjectIdentifier(tab)).inserted {
-                if let target = byWindow[ObjectIdentifier(tab)], !order.contains(target) { order.append(target) }
+                if let target = byWindow[ObjectIdentifier(tab)], !order.contains(target) {
+                    order.append(target)
+                    groupRow.append(RepoTabs.shared.groupID(of: tab))
+                }
             }
         }
         // The last window is closed (the red button closes all of its tabs at
@@ -100,6 +107,8 @@ enum OpenSession {
         let defaults = UserDefaults.standard
         defaults.set(try? JSONEncoder().encode(order), forKey: Prefs.Key.openTabs)
         defaults.set(front.flatMap { try? JSONEncoder().encode($0) }, forKey: Prefs.Key.openTabsSelected)
+        let groups = TabGroups.saved(tabs: order, row: groupRow, groups: RepoTabs.shared.groups)
+        defaults.set(try? JSONEncoder().encode(groups), forKey: Prefs.Key.openTabGroups)
         // Older versions read just the paths. Also how the next launch tells
         // whether one of them saved after this (SessionRestore.savedTabs).
         let paths = SessionRestore.uniquePaths(order)
@@ -116,6 +125,18 @@ enum OpenSession {
             selectedTab: defaults.data(forKey: Prefs.Key.openTabsSelected).flatMap { try? decoder.decode(TabTarget.self, from: $0) },
             paths: defaults.stringArray(forKey: Prefs.Key.openRepos) ?? [],
             selectedPath: defaults.string(forKey: Prefs.Key.openReposSelected))
+    }
+
+    /// The groups saved with `saved`. Older versions don't save them: their
+    /// tabs aren't in any group.
+    static var savedGroups: [SavedTabGroup] {
+        UserDefaults.standard.data(forKey: Prefs.Key.openTabGroups)
+            .flatMap { try? JSONDecoder().decode([SavedTabGroup].self, from: $0) } ?? []
+    }
+
+    /// What the tab in `window` shows, with real paths (as saved).
+    static func target(of window: NSWindow) -> TabTarget? {
+        entries.values.first { $0.host?.window === window }?.target.map(real)
     }
 
     /// The window showing `path`, to bring it to the front after reopening.
