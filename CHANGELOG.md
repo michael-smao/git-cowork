@@ -26,6 +26,9 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
   then opens. This replaces the two questions added in 0.10.4: Check Out
   Here left the worktree on a detached HEAD, and switching branches inside
   a linked worktree moved it away from its branch.
+- Closing the last window now quits git-cowork, instead of leaving it
+  running in the Dock with no window. Its tabs still open again at the next
+  launch (Settings › Reopen repositories).
 
 ### Fixed
 - Removing a linked worktree with submodules no longer fails with "working
