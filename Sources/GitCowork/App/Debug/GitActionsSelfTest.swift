@@ -382,7 +382,7 @@ enum GitActionsSelfTest {
         }
         check(fm.fileExists(atPath: repo.appendingPathComponent("a.txt").path), "the main worktree is untouched")
 
-        print("12. a branch a linked worktree holds: open that worktree, or take it back")
+        print("12. a branch a linked worktree holds: opens that worktree, no question")
         let wt3 = dir.appendingPathComponent("wt-three").path
         await sh(["worktree", "add", "-q", "-b", "w3", wt3], in: repo)
         write("unsaved in wt-three\n", "a.txt", in: URL(fileURLWithPath: wt3))
@@ -394,26 +394,17 @@ enum GitActionsSelfTest {
         }
         if let w3 = model.localBranch(named: "w3") {
             await model.checkout(w3)
-            let ask = model.confirmation
-            check(ask?.confirmTitle == "Check Out Here" && ask?.alternativeTitle != nil, "asks: check out here or open the worktree")
-            model.confirmation = nil
-            await ask?.alternative?()
-            check(same(opened, wt3), "Open Worktree asked the window to open wt-three")
+            check(model.confirmation == nil, "no question")
+            check(same(opened, wt3), "asked the window to open wt-three")
             check(await sh(["branch", "--show-current"], in: repo) == "main", "this worktree stayed on main")
-            await model.checkout(w3)
-            let take = model.confirmation
-            model.confirmation = nil
-            await take?.action()
-            check(await sh(["branch", "--show-current"], in: repo) == "w3", "Check Out Here: w3 is checked out in the main worktree")
-            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)).isEmpty, "wt-three let go of it (detached HEAD)")
-            check(read("a.txt", in: URL(fileURLWithPath: wt3)) == "unsaved in wt-three\n", "wt-three kept its uncommitted change")
-            await sh(["switch", "-q", "main"], in: repo)
+            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w3", "wt-three kept w3")
+            check(read("a.txt", in: URL(fileURLWithPath: wt3)) == "unsaved in wt-three\n", "and its uncommitted change")
         } else {
             check(false, "w3 is listed")
         }
         model.openWorktree = nil
 
-        print("12b. switching branches in a linked worktree asks whether the main worktree was meant")
+        print("12b. another branch in a linked worktree goes to the main worktree; the linked one stays")
         await sh(["branch", "w4-free"], in: repo)
         let linked = RepoModel(root: URL(fileURLWithPath: wt3))
         await linked.load()
@@ -421,23 +412,16 @@ enum GitActionsSelfTest {
         linked.openWorktree = { opened = $0 }
         if let free = linked.localBranch(named: "w4-free"), let main = linked.localBranch(named: "main") {
             await linked.checkout(free)
-            let ask = linked.confirmation
-            check(ask?.confirmTitle == "Check Out in Main Worktree", "asks: main worktree or this one")
-            linked.confirmation = nil
-            await ask?.action()
+            check(linked.confirmation == nil, "no question")
             check(await sh(["branch", "--show-current"], in: repo) == "w4-free", "checked out in the main worktree")
             check(same(opened, repo.path), "and went there")
-            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)).isEmpty, "the linked worktree didn't change")
+            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w3", "the linked worktree kept w3")
             await sh(["switch", "-q", "main"], in: repo)
             await linked.refresh()
             opened = nil
             await linked.checkout(main)
             check(linked.confirmation == nil && same(opened, repo.path), "the main worktree's branch: goes there, no question")
-            await linked.checkout(free)
-            let here = linked.confirmation
-            linked.confirmation = nil
-            await here?.alternative?()
-            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w4-free", "Check Out in This Worktree")
+            check(await sh(["branch", "--show-current"], in: URL(fileURLWithPath: wt3)) == "w3", "the linked worktree still has w3")
         } else {
             check(false, "w4-free and main are listed in the linked worktree")
         }

@@ -336,12 +336,13 @@ extension RepoModel {
 
     /// Checks out a branch or tag. With more than one worktree,
     /// `WorktreeCheckout` decides where a branch (also the local branch of a
-    /// remote one) goes: one the main worktree has opens it, one a linked
-    /// worktree has asks whether to take it from there, and in a linked
-    /// worktree any other branch asks whether the main worktree was meant.
+    /// remote one) goes, without asking: one another worktree has opens that
+    /// worktree, and in a linked worktree any other branch is checked out in
+    /// the main worktree, which then opens. A linked worktree keeps its branch.
     /// Opening a worktree focuses its tab, else switches this window to it.
-    /// `then` runs once the branch is checked out in this worktree, right away
-    /// or after the question (the pull of `checkoutAndPull`).
+    /// `then` runs once the branch is checked out in this worktree (the pull
+    /// of `checkoutAndPull`); not when it went to another worktree, whose tab
+    /// shows what's new on the remote.
     func checkout(_ ref: Ref, then: (() async -> Void)? = nil) async {
         let local = split(ref)?.branch ?? ref.name
         guard ref.kind != .tag else {
@@ -351,14 +352,17 @@ extension RepoModel {
         switch WorktreeCheckout.resolve(branch: local, here: root.path, worktrees: worktrees) {
         case .here:
             await checkoutHere(ref, local: local, then: then)
-        case .openMain(let main):
+        case .open(let holder):
             // Without a window to switch, say where it is.
-            if let openWorktree { openWorktree(main.path) } else { _ = refuseIfCheckedOutElsewhere(local) }
-        case .askTakeOrOpen(let wt):
-            askTakeOrOpen(ref, local: local, from: wt, then: then)
-        case .askMainOrHere(let main):
+            if let openWorktree { openWorktree(holder.path) } else { _ = refuseIfCheckedOutElsewhere(local) }
+        case .inMain(let main):
+            // Without a window to switch, this tab is the only place to show it.
             guard let openWorktree else { return await checkoutHere(ref, local: local, then: then) }
-            askMainOrHere(ref, local: local, main: main, open: openWorktree, then: then)
+            // A failed switch (changes in the main worktree in the way) shows
+            // git's message here and stays in this tab.
+            guard await perform("Checkout", checkoutArgs(ref, local: local), in: URL(fileURLWithPath: main.path))
+            else { return }
+            openWorktree(main.path)
         }
     }
 
@@ -377,53 +381,6 @@ extension RepoModel {
     private func checkoutHere(_ ref: Ref, local: String, then: (() async -> Void)?) async {
         guard await performUndoable(.checkout, "Checkout", checkoutArgs(ref, local: local)) else { return }
         await then?()
-    }
-
-    /// A branch a linked worktree has checked out: take it from there, or
-    /// open that worktree (what checking it out always did before).
-    private func askTakeOrOpen(_ ref: Ref, local: String, from wt: Worktree, then: (() async -> Void)?) {
-        var c = Confirmation(
-            title: String(localized: "\(local) is checked out in the worktree \(wt.displayName)"),
-            message: String(localized: "Check it out here, and the worktree \(wt.path) lets go of it: it stays on the same commit without a branch (detached HEAD), and its files and uncommitted changes stay as they are. Or open that worktree."),
-            confirmTitle: "Check Out Here",
-            destructive: false,
-            action: { [weak self] in await self?.take(ref, local: local, from: wt, then: then) })
-        if let openWorktree {
-            c.alternativeTitle = L("Open Worktree")
-            c.alternative = { openWorktree(wt.path) }
-        }
-        confirmation = c
-    }
-
-    /// Detaches `wt` while it still has `local` checked out (same commit,
-    /// files untouched), then checks the branch out here.
-    private func take(_ ref: Ref, local: String, from wt: Worktree, then: (() async -> Void)?) async {
-        let wtURL = URL(fileURLWithPath: wt.path)
-        if await git.tryLine(["symbolic-ref", "--quiet", "--short", "HEAD"], in: wtURL) == local {
-            guard await perform("Checkout", ["switch", "--detach"], in: wtURL) else { return }
-        }
-        await checkoutHere(ref, local: local, then: then)
-    }
-
-    /// This tab shows a linked worktree: check `local` out in the main
-    /// worktree and go there, or here, where it would stay with this folder.
-    /// The main route skips `then`: the pull belongs to the main worktree's
-    /// tab, whose toolbar shows what's new on the remote.
-    private func askMainOrHere(_ ref: Ref, local: String, main: Worktree, open: @escaping (String) -> Void,
-                               then: (() async -> Void)?) {
-        let here = worktrees.first { $0.path == root.path }?.displayName ?? root.lastPathComponent
-        confirmation = Confirmation(
-            title: String(localized: "Check out \(local) in this worktree?"),
-            message: String(localized: "This tab shows the worktree \(here), a second folder of the repository. A branch checked out here stays with this folder, and the main worktree can't check it out until this one lets go of it. To work on \(local) in the main worktree, check it out there."),
-            confirmTitle: "Check Out in Main Worktree",
-            destructive: false,
-            action: { [weak self] in
-                guard let self, await perform("Checkout", checkoutArgs(ref, local: local), in: URL(fileURLWithPath: main.path))
-                else { return }
-                open(main.path)
-            },
-            alternativeTitle: L("Check Out in This Worktree"),
-            alternative: { [weak self] in await self?.checkoutHere(ref, local: local, then: then) })
     }
 
     func checkoutCommit(_ sha: String) async {

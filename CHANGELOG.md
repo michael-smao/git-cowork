@@ -18,6 +18,15 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
   edge. The height is kept, like the widths of the sidebar and the inspector,
   and the panels above always keep enough room for a few rows.
 
+### Changed
+- Checking out a branch no longer asks anything when the repository has
+  linked worktrees, and never changes a linked worktree's branch. A branch
+  another worktree has checked out opens that worktree. In a linked
+  worktree, any other branch is checked out in the main worktree, which
+  then opens. This replaces the two questions added in 0.10.4: Check Out
+  Here left the worktree on a detached HEAD, and switching branches inside
+  a linked worktree moved it away from its branch.
+
 ### Fixed
 - Removing a linked worktree with submodules no longer fails with "working
   trees containing submodules cannot be moved or removed". Git refuses such
