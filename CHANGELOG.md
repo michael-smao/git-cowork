@@ -6,6 +6,18 @@ How to update: see [INSTALL.md](INSTALL.md#quick-install) (or [from source](INST
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-10
+
+### Notice
+- This Swift Mac app is obsolete and no longer developed. Development of
+  git-cowork continues in https://github.com/crljnlabs/git-cowork, rewritten
+  in Rust for macOS, Linux and Windows.
+- Your tasks, reviews and comments live in your repositories
+  (`refs/cowork/main`), so there is nothing to migrate. See the new README
+  for how to install and switch (with Homebrew:
+  `brew uninstall --cask michael-smao/tap/git-cowork` then
+  `brew install --cask --force crljnlabs/tap/git-cowork`).
+
 ## [0.11.0] - 2026-12-09
 
 ### Added
