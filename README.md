@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **This repository is archived and read-only.** Development continues at [crljnlabs/git-cowork](https://github.com/crljnlabs/git-cowork).
+
 <p align="center">
   <img src="docs/images/icon.png" width="128" height="128" alt="git-cowork icon">
 </p>
